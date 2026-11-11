@@ -7,6 +7,15 @@ from constants import *
 import numpy as np
 import time
 
+#from greedy agent
+def after(board, reserves, player, move):
+    b, r = copy_state(board, reserves)
+    execute_move(b, r, player, move)
+    return b, r
+
+
+
+
 @register_agent("student_agent")          # do not change this string
 class StudentAgent(Agent):
     def __init__(self):
@@ -14,7 +23,9 @@ class StudentAgent(Agent):
         within INIT_TIME_LIMIT seconds."""
         super().__init__()
         self.name = "StudentAgent"
+        self.rng = np.random.default_rng()
 
+#for beating random just using greedy like in greedy_agent.py
     def step(self, board, reserves, player, opponent):
         """Return the Move you want to play.
 
@@ -27,4 +38,33 @@ class StudentAgent(Agent):
         # helpers.get_valid_moves / check_winner already respect them; your own
         # move generator and evaluation function must too.
         # TODO: replace with your search. Keep (time.perf_counter() - start) < STEP_TIME_LIMIT - margin.
-        return random_move(board, reserves, player)
+
+        moves = get_valid_moves(board, reserves, player)
+        safe = []
+    
+        for mv in moves:
+
+            b, r = after(board, reserves, player, mv)
+
+            w = check_winner(b, player)
+
+            if w == player:
+                return mv
+            elif w == opponent:
+                continue
+
+            opponent_wins = any(check_winner(after(b, r, opponent, om)[0], opponent) == opponent
+                                            for om in get_valid_moves(b, r, opponent))
+
+            if not opponent_wins:
+                safe.append(mv)
+
+        if len(safe) > 0:
+            pool = safe
+        else:
+            pool = moves
+
+        return pool[int(self.rng.integers(len(pool)))]
+
+
+        
