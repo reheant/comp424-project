@@ -41,7 +41,7 @@ def minimaxEval(board, reserves, player, opponent):
                 oponnentsCount = oponnentsCount + 1
 
 
-        if oponnentsCount == 0 and not obsticaleInWay: #simple eval maybe could come up with a better one
+        if oponnentsCount == 0 and not obsticaleInWay: #simple eval for now (step 2), person B with step 4 would improuve this
             currentScore = currentScore + playersCount
         elif playersCount == 0 and not obsticaleInWay:
             currentScore = currentScore - oponnentsCount
@@ -66,7 +66,7 @@ def minimax(board, reserves, depth, maximizingPerson, rootPerson, rootOponnent, 
     if winner == rootOponnent:
         return float("-inf")
 
-    if depth == 2: #search depth of 2 for now
+    if depth == 2: #search depth of 2 for now, depth of 3 gives really good winning results but its very long so wed have to optimize (steps 3,4,5) before we consider using depth 3
         return minimaxEval(board, reserves, rootPerson, rootOponnent)
 
     possibleMoves = get_valid_moves(board, reserves, movingPlayer)
