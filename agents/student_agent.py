@@ -13,6 +13,7 @@ def after(board, reserves, player, move):
     execute_move(b, r, player, move)
     return b, r
 
+#minimax alpha beta pruning inspired from geekforgeeks: https://www.geeksforgeeks.org/dsa/minimax-algorithm-in-game-theory-set-4-alpha-beta-pruning/
 
 def minimaxEval(board, reserves, player, opponent):
     #just an eval func to know which one to pick
@@ -49,7 +50,7 @@ def minimaxEval(board, reserves, player, opponent):
     return currentScore
 
 
-def minimax(board, reserves, depth, maximizingPerson, rootPerson, rootOponnent):
+def minimax(board, reserves, depth, maximizingPerson, rootPerson, rootOponnent, alpha, beta):
 
     if maximizingPerson:
         movingPlayer = rootPerson
@@ -77,8 +78,14 @@ def minimax(board, reserves, depth, maximizingPerson, rootPerson, rootOponnent):
 
             b, r = after(board, reserves, movingPlayer, move)
             newDepth = depth + 1
-            value = minimax(b, r, newDepth, False, rootPerson, rootOponnent)
+            value = minimax(b, r, newDepth, False, rootPerson, rootOponnent, alpha, beta)
             bestMove = max(bestMove, value)
+            alpha = max(alpha, bestMove)
+
+
+            if beta <= alpha:
+                break #prune
+
         return bestMove
 
     else:
@@ -88,8 +95,12 @@ def minimax(board, reserves, depth, maximizingPerson, rootPerson, rootOponnent):
             b, r = after(board, reserves, movingPlayer, move)
             newDepth = depth + 1
             
-            value = minimax(b, r, newDepth, True, rootPerson, rootOponnent)
+            value = minimax(b, r, newDepth, True, rootPerson, rootOponnent, alpha, beta)
             bestMove = min(bestMove, value)
+            beta = min(beta, bestMove)
+
+            if beta <= alpha:
+                break #prune
 
         return bestMove
     
@@ -134,7 +145,7 @@ class StudentAgent(Agent):
 
             b, r = after(board, reserves, player, move)
 
-            score = minimax(b,r,1,False,player,opponent)
+            score = minimax(b,r,1,False,player,opponent, bestScore, float("inf"))
 
             if score > bestScore:
 
