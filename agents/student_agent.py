@@ -2,7 +2,7 @@
 from agents.agent import Agent
 from store import register_agent
 from helpers import (Move, get_valid_moves, execute_move, check_winner,
-                     check_endgame, random_move, copy_state, top_view)
+                     check_endgame, random_move, copy_state, top_view, LINES)
 from constants import *
 import numpy as np
 import time
@@ -12,6 +12,91 @@ def after(board, reserves, player, move):
     b, r = copy_state(board, reserves)
     execute_move(b, r, player, move)
     return b, r
+
+
+def minimaxEval(board, reserves, player, opponent):
+    #just an eval func to know which one to pick
+
+    owners, sizes = top_view(board)
+    currentScore = 0
+
+    for line in LINES[WIN_LENGTH]:
+
+        playersCount = 0
+        oponnentsCount = 0
+
+        obsticaleInWay = False
+
+        for coor in line:
+            r, c = coor
+            owner = owners[r][c]
+
+            if owner == 3:
+                #obsticle case so we dont move on
+                obsticaleInWay = True
+            elif owner == player:
+                playersCount = playersCount + 1
+            elif owner == opponent:
+                oponnentsCount = oponnentsCount + 1
+
+
+        if oponnentsCount == 0 and not obsticaleInWay: #simple eval maybe could come up with a better one
+            currentScore = currentScore + playersCount
+        elif playersCount == 0 and not obsticaleInWay:
+            currentScore = currentScore - oponnentsCount
+
+
+    return currentScore
+
+
+def minimax(board, reserves, depth, maximizingPerson, rootPerson, rootOponnent):
+
+    if maximizingPerson:
+        movingPlayer = rootPerson
+        otherPlayer = rootOponnent
+    else:
+        movingPlayer = rootOponnent
+        otherPlayer = rootPerson
+
+    winner = check_winner(board, otherPlayer)
+
+    if winner == rootPerson:
+        return float("inf")
+    if winner == rootOponnent:
+        return float("-inf")
+
+    if depth == 2: #search depth of 2 for now
+        return minimaxEval(board, reserves, rootPerson, rootOponnent)
+
+    possibleMoves = get_valid_moves(board, reserves, movingPlayer)
+
+    if maximizingPerson:
+        bestMove = float("-inf")
+
+        for move in possibleMoves:
+
+            b, r = after(board, reserves, movingPlayer, move)
+            newDepth = depth + 1
+            value = minimax(b, r, newDepth, False, rootPerson, rootOponnent)
+            bestMove = max(bestMove, value)
+        return bestMove
+
+    else:
+        bestMove = float("inf")
+        for move in possibleMoves:
+        
+            b, r = after(board, reserves, movingPlayer, move)
+            newDepth = depth + 1
+            
+            value = minimax(b, r, newDepth, True, rootPerson, rootOponnent)
+            bestMove = min(bestMove, value)
+
+        return bestMove
+    
+
+    
+
+
 
 
 
@@ -25,7 +110,6 @@ class StudentAgent(Agent):
         self.name = "StudentAgent"
         self.rng = np.random.default_rng()
 
-#for beating random just using greedy like in greedy_agent.py
     def step(self, board, reserves, player, opponent):
         """Return the Move you want to play.
 
@@ -41,30 +125,24 @@ class StudentAgent(Agent):
 
         moves = get_valid_moves(board, reserves, player)
         safe = []
-    
-        for mv in moves:
+        bestMove = moves[0]
 
-            b, r = after(board, reserves, player, mv)
+        bestScore = float("-inf")
 
-            w = check_winner(b, player)
 
-            if w == player:
-                return mv
-            elif w == opponent:
-                continue
+        for move in moves:
 
-            opponent_wins = any(check_winner(after(b, r, opponent, om)[0], opponent) == opponent
-                                            for om in get_valid_moves(b, r, opponent))
+            b, r = after(board, reserves, player, move)
 
-            if not opponent_wins:
-                safe.append(mv)
+            score = minimax(b,r,1,False,player,opponent)
 
-        if len(safe) > 0:
-            pool = safe
-        else:
-            pool = moves
+            if score > bestScore:
 
-        return pool[int(self.rng.integers(len(pool)))]
+                bestScore = score
+
+                bestMove = move
+
+        return bestMove
 
 
         
