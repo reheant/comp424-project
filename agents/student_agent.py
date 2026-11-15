@@ -7,20 +7,43 @@ from constants import *
 import numpy as np
 import time
 
-#from greedy agent
+
+# from greedy agent
 def after(board, reserves, player, move):
     b, r = copy_state(board, reserves)
     execute_move(b, r, player, move)
     return b, r
 
-#minimax alpha beta pruning inspired from geekforgeeks: https://www.geeksforgeeks.org/dsa/minimax-algorithm-in-game-theory-set-4-alpha-beta-pruning/
 
+ # heuristic eval func to know which one to pick
 def minimaxEval(board, reserves, player, opponent):
-    #just an eval func to know which one to pick
 
     owners, sizes = top_view(board)
     currentScore = 0
 
+    # reward for pieces in reserve
+    currentScore += 3 * (int(reserves[player, LARGE]) - int(reserves[opponent, LARGE]))
+    currentScore += 1 * (int(reserves[player, MEDIUM]) - int(reserves[opponent, MEDIUM]))
+
+    # reward larger pieces
+    for r in range(BOARD_SIZE):
+        for c in range(BOARD_SIZE):
+            owner = owners[r][c]
+            size = sizes[r][c]
+
+            if size == LARGE:
+                bonus = 3
+            elif size == MEDIUM:
+                bonus = 1
+            else:
+                bonus = 0
+
+            if owner == player:
+                currentScore += bonus
+            elif owner == opponent:
+                currentScore -= bonus
+
+    # checks each possible winning line and counts how many contribute to each player
     for line in LINES[WIN_LENGTH]:
 
         playersCount = 0
@@ -30,26 +53,31 @@ def minimaxEval(board, reserves, player, opponent):
 
         for coor in line:
             r, c = coor
-            owner = owners[r][c]
+            owner = int(owners[r][c]) # prevents numpy int8 overflow
+            size = int(sizes[r][c])
 
+            # addup pieces
             if owner == 3:
                 #obsticle case so we dont move on
                 obsticaleInWay = True
             elif owner == player:
-                playersCount = playersCount + 1
+                playersCount += 1 
             elif owner == opponent:
-                oponnentsCount = oponnentsCount + 1
+                oponnentsCount += 1
 
+        # 3 pieces in a row is more dangerous than 2
+        weights = {0: 0, 1: 1, 2: 6, 3: 40}
+        opponent_weights = {0: 0, 1: 1, 2: 8, 3: 60}
 
-        if oponnentsCount == 0 and not obsticaleInWay: #simple eval for now (step 2), person B with step 4 would improuve this
-            currentScore = currentScore + playersCount
+        if oponnentsCount == 0 and not obsticaleInWay:
+            currentScore += weights.get(playersCount, 0)
         elif playersCount == 0 and not obsticaleInWay:
-            currentScore = currentScore - oponnentsCount
+            currentScore -= opponent_weights.get(oponnentsCount, 0)
 
 
     return currentScore
 
-
+# alpha beta pruning inspired from geekforgeeks: https://www.geeksforgeeks.org/dsa/minimax-algorithm-in-game-theory-set-4-alpha-beta-pruning/
 def minimax(board, reserves, depth, maximizingPerson, rootPerson, rootOponnent, alpha, beta):
 
     if maximizingPerson:
@@ -59,6 +87,7 @@ def minimax(board, reserves, depth, maximizingPerson, rootPerson, rootOponnent, 
         movingPlayer = rootOponnent
         otherPlayer = rootPerson
 
+    # check if game over
     winner = check_winner(board, otherPlayer)
 
     if winner == rootPerson:
@@ -66,7 +95,9 @@ def minimax(board, reserves, depth, maximizingPerson, rootPerson, rootOponnent, 
     if winner == rootOponnent:
         return float("-inf")
 
-    if depth == 2: #search depth of 2 for now, depth of 3 gives really good winning results but its very long so wed have to optimize (steps 3,4,5) before we consider using depth 3
+    # search depth of 2 for now, depth of 3 gives really good winning results but its very long so wed have to optimize (steps 3,4,5) before we consider using depth 3
+    # update: depth 3 seems pretty good with current implementation, however no time checks yet
+    if depth == 3: 
         return minimaxEval(board, reserves, rootPerson, rootOponnent)
 
     possibleMoves = get_valid_moves(board, reserves, movingPlayer)
