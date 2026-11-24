@@ -78,7 +78,11 @@ def minimaxEval(board, reserves, player, opponent):
     return currentScore
 
 # alpha beta pruning inspired from geekforgeeks: https://www.geeksforgeeks.org/dsa/minimax-algorithm-in-game-theory-set-4-alpha-beta-pruning/
-def minimax(board, reserves, depth, maximizingPerson, rootPerson, rootOponnent, alpha, beta):
+def minimax(board, reserves, depth, maximizingPerson, rootPerson, rootOponnent, alpha, beta, maxDepth, deadline):
+
+    # out of time -> abandon this search
+    if time.perf_counter() > deadline:
+        raise TimeoutError
 
     if maximizingPerson:
         movingPlayer = rootPerson
@@ -90,14 +94,16 @@ def minimax(board, reserves, depth, maximizingPerson, rootPerson, rootOponnent, 
     # check if game over
     winner = check_winner(board, otherPlayer)
 
+    # quicker wins score higher, slower losses score higher
     if winner == rootPerson:
-        return float("inf")
+        return 100000 - depth
     if winner == rootOponnent:
-        return float("-inf")
+        return -100000 + depth
 
     # search depth of 2 for now, depth of 3 gives really good winning results but its very long so wed have to optimize (steps 3,4,5) before we consider using depth 3
     # update: depth 3 seems pretty good with current implementation, however no time checks yet
-    if depth == 3: 
+    # update 2: added maxDepth to minimax signature, so we can search 1 ply, then 2, then 3 until time runs out
+    if depth == maxDepth:
         return minimaxEval(board, reserves, rootPerson, rootOponnent)
 
     possibleMoves = get_valid_moves(board, reserves, movingPlayer)
@@ -109,7 +115,7 @@ def minimax(board, reserves, depth, maximizingPerson, rootPerson, rootOponnent, 
 
             b, r = after(board, reserves, movingPlayer, move)
             newDepth = depth + 1
-            value = minimax(b, r, newDepth, False, rootPerson, rootOponnent, alpha, beta)
+            value = minimax(b, r, newDepth, False, rootPerson, rootOponnent, alpha, beta, maxDepth, deadline)
             bestMove = max(bestMove, value)
             alpha = max(alpha, bestMove)
 
@@ -126,7 +132,7 @@ def minimax(board, reserves, depth, maximizingPerson, rootPerson, rootOponnent, 
             b, r = after(board, reserves, movingPlayer, move)
             newDepth = depth + 1
             
-            value = minimax(b, r, newDepth, True, rootPerson, rootOponnent, alpha, beta)
+            value = minimax(b, r, newDepth, True, rootPerson, rootOponnent, alpha, beta, maxDepth, deadline)
             bestMove = min(bestMove, value)
             beta = min(beta, bestMove)
 
@@ -165,24 +171,32 @@ class StudentAgent(Agent):
         # move generator and evaluation function must too.
         # TODO: replace with your search. Keep (time.perf_counter() - start) < STEP_TIME_LIMIT - margin.
 
+        deadline = start + 1.4  # hard limit is 2.0s, keep margin - we can experiment here
         moves = get_valid_moves(board, reserves, player)
-        safe = []
         bestMove = moves[0]
 
-        bestScore = float("-inf")
+        for maxDepth in range(1, 13):   # search deeper and deeper
+            try:
+                depthBestMove = None
+                bestScore = float("-inf")
 
+                for move in moves:
+                    b, r = after(board, reserves, player, move)
+                    score = minimax(b, r, 1, False, player, opponent, bestScore, float("inf"), maxDepth, deadline)
 
-        for move in moves:
+                    if score > bestScore:
+                        bestScore = score
+                        depthBestMove = move
 
-            b, r = after(board, reserves, player, move)
+            except TimeoutError:
+                break                   # throw away the unfinished depth, keep the last good move
 
-            score = minimax(b,r,1,False,player,opponent, bestScore, float("inf"))
+            bestMove = depthBestMove    # this depth finished: trust it
+            moves.remove(bestMove)      # and try it first at the next depth
+            moves.insert(0, bestMove)
 
-            if score > bestScore:
-
-                bestScore = score
-
-                bestMove = move
+            if abs(bestScore) > 90000:  # forced win or forced loss found: stop searching
+                break
 
         return bestMove
 
