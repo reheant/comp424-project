@@ -14,6 +14,19 @@ def after(board, reserves, player, move):
     execute_move(b, r, player, move)
     return b, r
 
+def orderMoves(board, moves, enemy):
+    owners, sizes = top_view(board)
+
+    def priority(move):
+        r, c = move.dest
+        score = 2 * move.size                       # bigger pieces first
+        if r == c or r + c == BOARD_SIZE - 1:
+            score += 1                              # diagonal cells are on 3 lines, not 2
+        if owners[r][c] == enemy:
+            score += 5                              # covering an enemy piece
+        return score
+
+    return sorted(moves, key=priority, reverse=True)
 
  # heuristic eval func to know which one to pick
 def minimaxEval(board, reserves, player, opponent):
@@ -61,7 +74,7 @@ def minimaxEval(board, reserves, player, opponent):
                 #obsticle case so we dont move on
                 obsticaleInWay = True
             elif owner == player:
-                playersCount += 1 
+                playersCount += 1
             elif owner == opponent:
                 oponnentsCount += 1
 
@@ -107,6 +120,7 @@ def minimax(board, reserves, depth, maximizingPerson, rootPerson, rootOponnent, 
         return minimaxEval(board, reserves, rootPerson, rootOponnent)
 
     possibleMoves = get_valid_moves(board, reserves, movingPlayer)
+    possibleMoves = orderMoves(board, possibleMoves, otherPlayer)
 
     if maximizingPerson:
         bestMove = float("-inf")
@@ -173,6 +187,7 @@ class StudentAgent(Agent):
 
         deadline = start + 1.4  # hard limit is 2.0s, keep margin - we can experiment here
         moves = get_valid_moves(board, reserves, player)
+        moves = orderMoves(board, moves, opponent)
         bestMove = moves[0]
 
         for maxDepth in range(1, 13):   # search deeper and deeper
