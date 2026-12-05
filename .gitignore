@@ -29,3 +29,5 @@
 !/agents/mcts_agent.py
 
 !/game_rules.txt
+
+!/quantitative_analysis.py
